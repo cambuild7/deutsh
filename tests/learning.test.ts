@@ -39,3 +39,10 @@ test('budget is maintained through remediation and immersion',()=>{
  }
  assert.equal(week('2026-01-01'),'2025-12-29')
 })
+import {backup,restore} from '../lib/storage'
+test('encrypted backup round trip and wrong password rejection',async()=>{
+ const p=fresh();p.cards[0]=review(undefined,3)
+ const blob=await backup(p,'secure test phrase')
+ assert.deepEqual(await restore(blob,'secure test phrase'),p)
+ await assert.rejects(restore(blob,'different phrase'))
+})
