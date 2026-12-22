@@ -1,0 +1,3 @@
+All 216 core MP3 clips were synthesised locally with Piper and the [German Thorsten high voice](https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE/thorsten/high) trained on a CC0 dataset. The voice model is not bundled. Dynamic replies and regional examples use the Web Speech API. A missing regional voice is reported to the learner.
+
+Generate the text manifest with `npx tsx scripts/audio.ts > lib/audio.json`. Install piper-tts and FFmpeg separately, download the model and its JSON config as thorsten.onnx and thorsten.onnx.json, and run `python scripts/render.py` from the repository root. Commit the manifest and matching clips together.
