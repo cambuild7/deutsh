@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { streamText, Output } from 'ai'
 import { safe, signed, allow } from '@/lib/auth'
-import { requestSchema, replySchema, prompt } from '@/lib/tutor'
+import { requestSchema, validateReply, prompt } from '@/lib/tutor'
 export const maxDuration = 60
 const model = 'nvidia/nemotron-3.5-lightning-free'
 async function free() {
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
             model,
             system: prompt(data),
             messages: data.history,
-            output: Output.object({ schema: replySchema }),
+            output: Output.json(),
             reasoning: 'none',
             maxOutputTokens: 600,
             maxRetries: 0,
@@ -47,12 +47,19 @@ export async function POST(req: NextRequest) {
           })
           let prev = ''
           for await (const chunk of result.partialOutputStream) {
-            if (chunk.de && chunk.de !== prev) {
+            if (
+              chunk &&
+              typeof chunk === 'object' &&
+              'de' in chunk &&
+              typeof chunk.de === 'string' &&
+              chunk.de &&
+              chunk.de !== prev
+            ) {
               prev = chunk.de
               emit({ partial: prev })
             }
           }
-          const answer = replySchema.parse(await result.output)
+          const answer = validateReply(await result.output, data)
           emit({ answer, tokens: (await result.usage).totalTokens ?? 0 })
         } catch (err) {
           console.warn('Tutor stream incomplete', err instanceof Error ? err.name : 'unknown')

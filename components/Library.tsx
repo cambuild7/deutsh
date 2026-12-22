@@ -343,6 +343,12 @@ export function Words() {
                   (c.stability >= 21 ? 'Retained' : c.stability >= 5 ? 'Familiar' : 'Learning')
                 : 'New phrase'}
             </p>
+            {c && (
+              <small>
+                Missed recalls ·{' '}
+                {p.events.filter((e) => e.skill === 'Review' && e.fix === v.de && e.ok === false).length}
+              </small>
+            )}
             {c && <p>Next review · {new Date(c.due).toLocaleString()}</p>}
             <button
               className="primary"
@@ -366,6 +372,7 @@ export function Progress() {
   const max = Math.max(...days.map((d) => p.time[d] ?? 0), 1)
   const tokens = p.events.reduce((s, e) => s + (e.aiTokens ?? 0), 0)
   const problems = mistakes(p)
+  const previous = p.events.filter((e) => e.day >= shift(days[0], -7) && e.day < days[0])
   return (
     <div className="stack">
       <div className="between heading">
@@ -431,7 +438,12 @@ export function Progress() {
           {skills.map((s) => (
             <div key={s} className="between">
               {s}
-              <strong>{percent(accuracy(events.filter((e) => e.skill === s)))}</strong>
+              <span className="line">
+                {previous.some((e) => e.skill === s && e.ok !== null) && (
+                  <small>Last week {percent(accuracy(previous.filter((e) => e.skill === s)))}</small>
+                )}
+                <strong>{percent(accuracy(events.filter((e) => e.skill === s)))}</strong>
+              </span>
             </div>
           ))}
           <small>
@@ -447,11 +459,11 @@ export function Progress() {
             <button
               className="between problem"
               key={i}
-              onClick={() => start({ l: lessons[m.unit], kind: 'grammar' })}
+              onClick={() => start({ l: lessons[m.unit], kind: 'repair', repair: m })}
             >
               <span>
                 <small>
-                  {m.count}× · {m.text}
+                  {m.skill} · {m.count}× · {m.text}
                 </small>
                 {m.fix}
               </span>

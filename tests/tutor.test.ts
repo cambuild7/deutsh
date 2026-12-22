@@ -20,3 +20,16 @@ test('guided tutor corrects conservatively, translates and accepts variants', ()
       assert.equal(replySchema.parse(guided(u, i, t.reply)).assessment, 'clear')
   assert.equal(requestSchema.safeParse({ unit: -1, history: [] }).success, false)
 })
+import { validateReply } from '../lib/tutor'
+test('provider replies require both languages and keep concrete feedback', () => {
+  const data = {
+    unit: 0,
+    history: [{ role: 'user' as const, content: 'Ich kommen aus Australien.' }],
+    focus: [],
+    immersion: false,
+  }
+  const r = validateReply({ de: 'Welche Stadt?', en: 'Which city?', alternative: null }, data)
+  assert.equal(r.correction, 'Ich komme aus Australien.')
+  assert.equal(r.assessment, 'retry')
+  assert.throws(() => validateReply({ de: 'Hallo!' }, data))
+})

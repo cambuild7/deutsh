@@ -6,12 +6,23 @@ import audioBank from '@/lib/audio.json'
 
 export const pages = ['Today', 'Conversation', 'Lessons', 'Vocabulary', 'Grammar', 'Progress'] as const
 export type Page = (typeof pages)[number]
-export type Panel = 'Settings' | 'Profile' | 'Audio' | 'Backup'
+export type Panel = 'Settings' | 'Profile' | 'Backup'
 export type Task = {
-  kind: 'cards' | 'grammar' | 'listen' | 'chat' | 'check' | 'repeat' | 'dictation' | 'pairs' | 'regional'
+  kind:
+    | 'cards'
+    | 'grammar'
+    | 'listen'
+    | 'chat'
+    | 'check'
+    | 'repeat'
+    | 'dictation'
+    | 'pairs'
+    | 'regional'
+    | 'repair'
   l: Lesson
   step?: number
   ids?: number[]
+  repair?: { skill: import('@/lib/learning').Skill; fix: string; text: string }
 }
 export const tasks = ['cards', 'grammar', 'listen', 'chat'] as const
 export type State = {

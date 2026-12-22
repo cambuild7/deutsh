@@ -6,6 +6,7 @@ import { useApp, Speaker, Save, MicButton, tasks, play, voiceRate, stopAudio, ty
 import { Speed } from './Settings'
 import { Chat } from './Chat'
 const titles = {
+  repair: 'Review a correction',
   cards: 'Phrase review',
   grammar: 'Vocabulary & grammar',
   listen: 'Listening practice',
@@ -58,7 +59,7 @@ export function Practice({ task, close }: { task: Task; close: () => void }) {
             <button className="primary" onClick={() => start({ l, kind: tasks[next], step: next })}>
               Next · {titles[tasks[next]]} <ArrowRight size={18} />
             </button>
-          ) : kind === 'grammar' ? (
+          ) : kind === 'grammar' || kind === 'repair' ? (
             <button className="primary" onClick={() => start({ l, kind: 'chat' })}>
               Use it in conversation <ArrowRight size={18} />
             </button>
@@ -85,7 +86,9 @@ export function Practice({ task, close }: { task: Task; close: () => void }) {
                     : l.title + ' · ' + l.level}
             </p>
           </div>
-          {kind === 'cards' ? (
+          {kind === 'repair' && task.repair ? (
+            <Repair item={task.repair} finish={finish} />
+          ) : kind === 'cards' ? (
             <Cards task={task} finish={finish} />
           ) : kind === 'chat' ? (
             <Chat finish={finish} />
@@ -128,6 +131,7 @@ function Cards({ task, finish }: Props) {
     if (i + 1 === ids.length)
       finish(ids.length + ' reviewed. The next review for each phrase is scheduled in Vocabulary.')
     else {
+      stopAudio()
       index(i + 1)
       flip(false)
     }
@@ -185,6 +189,7 @@ function Drill({ task, finish }: Props) {
     [value, type] = useState(''),
     [checked, mark] = useState<boolean>(),
     [hint, show] = useState(false),
+    [hintUsed, used] = useState(false),
     [count, score] = useState(0),
     [seconds, spoken] = useState(0)
   const [round] = useState(() => {
@@ -203,10 +208,19 @@ function Drill({ task, finish }: Props) {
       .map((t, i) => ({ i, weight: weak.find((m) => m.fix === t.reply)?.count ?? 0 }))
       .sort((a, b) => b.weight - a.weight)
       .map((t) => t.i)
-    const n = kind === 'pairs' ? pairs.length : kind === 'check' ? 6 : 3
+    const extra =
+      task.step !== undefined && units.length > 1
+        ? Math.min(units.length - 1, Math.floor(allocation(p)[task.step] / 3))
+        : 0
+    const n = kind === 'pairs' ? pairs.length : kind === 'check' ? 6 : 3 + extra
     return Array.from({ length: n }, (_, j) => {
-      const lesson = kind === 'check' ? lessons[units[j % units.length]] : l
-      const turn = lesson.turns[kind === 'check' ? (j + Math.floor(j / 3)) % 3 : first[j % 3]]
+      const lesson =
+        kind === 'check' ? lessons[units[j % units.length]] : j < 3 ? l : lessons[units[j - 2]]
+      const missed = lesson.turns.find((t) => weak.some((m) => m.fix === t.reply || m.fix === t.meaning))
+      const turn =
+        j >= 3 && kind !== 'check' && missed
+          ? missed
+          : lesson.turns[kind === 'check' ? (j + Math.floor(j / 3)) % 3 : first[j % 3]]
       const mode = kind === 'check' ? (['grammar', 'listen', 'dictation'] as const)[j % 3] : kind
       const ix = Math.random() < 0.5 ? 0 : 1
       const answer =
@@ -269,7 +283,7 @@ function Drill({ task, finish }: Props) {
     type(raw)
     const ok = normal(raw) === normal(answer)
     mark(ok)
-    if (ok) score((s) => s + 1)
+    if (ok && !hintUsed) score((s) => s + 1)
     update((v) => ({
       ...v,
       events: [
@@ -278,7 +292,7 @@ function Drill({ task, finish }: Props) {
           day: today,
           unit: lesson.id,
           skill,
-          ok: repeat ? null : ok,
+          ok: repeat || (hintUsed && ok) ? null : ok,
           assessment: kind === 'check',
           spoken: seconds,
           ...(!ok ? { problem: raw, fix: grammar ? turn.reply : answer } : {}),
@@ -300,7 +314,7 @@ function Drill({ task, finish }: Props) {
           : count +
               ' of ' +
               round.length +
-              ' correct. ' +
+              ' correct without hints. ' +
               (count === round.length
                 ? 'Try using the phrases in conversation.'
                 : 'Review corrections in Progress.'),
@@ -310,6 +324,7 @@ function Drill({ task, finish }: Props) {
       type('')
       mark(undefined)
       show(false)
+      used(false)
       spoken(0)
     }
   }
@@ -388,11 +403,18 @@ function Drill({ task, finish }: Props) {
               remotely.
             </small>
           ) : (
-            <button className="link" onClick={() => show(!hint)}>
+            <button
+              className="link"
+              onClick={() => {
+                show(!hint)
+                used(true)
+              }}
+            >
               {grammar ? 'Grammar hint' : hint ? 'Hide transcript' : 'Show transcript'}
             </button>
           )}
           {hint && grammar && <p>{lesson.tip}</p>}
+          {hintUsed && <small>Hint used · This question won’t increase your score.</small>}
         </>
       )}
       {graded && (
@@ -437,5 +459,117 @@ function Drill({ task, finish }: Props) {
         </>
       )}
     </section>
+  )
+}
+
+function Repair({ item, finish }: { item: NonNullable<Task['repair']>; finish: Props['finish'] }) {
+  const { l, update, today } = useApp()
+  const [value, type] = useState(''),
+    [graded, grade] = useState<boolean>()
+  const turn = l.turns.find((t) => t.reply === item.fix || t.meaning === item.fix)
+  const listen = item.skill === 'Listening'
+  const grammar = item.skill === 'Grammar' && turn
+  const model = listen && turn?.meaning === item.fix ? turn.ask : item.fix
+  const target = grammar ? turn.target : item.fix
+  const [usedHint, hint] = useState(false)
+  function submit() {
+    if (!value.trim() || graded !== undefined) return
+    const ok = normal(value) === normal(target)
+    grade(ok)
+    update((v) => ({
+      ...v,
+      events: [
+        ...v.events,
+        {
+          day: today,
+          unit: l.id,
+          skill: item.skill === 'Conversation' ? 'Grammar' : item.skill,
+          ok: usedHint ? null : ok,
+          problem: value,
+          fix: item.fix,
+        },
+      ],
+    }))
+  }
+  return (
+    <div className="card exercise stack">
+      <span className="caps">
+        {item.skill} · {l.scene}
+      </span>
+      {grammar ? (
+        <>
+          <p>{turn.ask}</p>
+          <h2>{turn.gap.replace(/\{.+?\}/, '____')}</h2>
+          <p>Complete the reply. Your last answer was “{item.text}”.</p>
+        </>
+      ) : listen ? (
+        <>
+          <Speaker text={model} />
+          <p>{model === target ? 'Write what you hear.' : 'Recall the English meaning.'}</p>
+          <small>Your earlier answer · {item.text}</small>
+        </>
+      ) : (
+        <>
+          <p>
+            {item.skill === 'Conversation'
+              ? 'Correct your earlier sentence'
+              : 'Recall the German phrase'}
+          </p>
+          <h2>{item.text}</h2>
+        </>
+      )}
+      {graded === undefined ? (
+        <>
+          <form
+            className="line"
+            onSubmit={(e) => {
+              e.preventDefault()
+              submit()
+            }}
+          >
+            <input
+              aria-label="Your answer"
+              value={value}
+              onChange={(e) => type(e.target.value)}
+              placeholder="Your answer"
+              autoComplete="off"
+            />
+            <button className="primary" disabled={!value.trim()}>
+              Check
+            </button>
+          </form>
+          {usedHint ? (
+            <div className="example">
+              <p>{item.fix}</p>
+              <Speaker text={model} />
+            </div>
+          ) : (
+            <button className="link" onClick={() => hint(true)}>
+              Show model answer
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="example">
+            <strong>{graded ? 'Match!' : 'Model answer'}</strong>
+            <p>{item.fix}</p>
+            <Speaker text={model} />
+          </div>
+          <button
+            className="primary"
+            onClick={() =>
+              finish(
+                graded
+                  ? 'You recalled the correction. Try saying it in a new context.'
+                  : 'Compare your response with the model. Other phrasings may also be valid.',
+              )
+            }
+          >
+            Finish
+          </button>
+        </>
+      )}
+    </div>
   )
 }
