@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { streamText, Output } from 'ai'
 import { safe, signed, allow } from '@/lib/auth'
-import { requestSchema, validateReply, prompt } from '@/lib/tutor'
+import { requestSchema, validateReply, usableGerman, prompt } from '@/lib/tutor'
 export const maxDuration = 60
 const model = 'nvidia/nemotron-3.5-lightning-free'
 async function free() {
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
             reasoning: 'none',
             maxOutputTokens: 600,
             maxRetries: 0,
-            abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(48000)]),
+            abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(24000)]),
             onError: ({ error }) => {
               console.warn('Tutor provider unavailable', error instanceof Error ? error.name : 'unknown')
             },
@@ -53,7 +53,8 @@ export async function POST(req: NextRequest) {
               'de' in chunk &&
               typeof chunk.de === 'string' &&
               chunk.de &&
-              chunk.de !== prev
+              chunk.de !== prev &&
+              usableGerman(data, chunk.de)
             ) {
               prev = chunk.de
               emit({ partial: prev })

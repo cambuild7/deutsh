@@ -33,3 +33,19 @@ test('provider replies require both languages and keep concrete feedback', () =>
   assert.equal(r.assessment, 'retry')
   assert.throws(() => validateReply({ de: 'Hallo!' }, data))
 })
+test('tutor moves on after a learner gives a location and avoids mixed-language questions', () => {
+  const data = {
+    unit: 0,
+    history: [
+      { role: 'assistant' as const, content: 'Hallo! Woher kommst du?' },
+      { role: 'user' as const, content: 'Ich komme aus Australien.' },
+    ],
+    focus: [],
+    immersion: false,
+  }
+  for (const de of ['Hallo! Woher kommst du?', 'Nice to meet you. Wer bist du?']) {
+    const r = validateReply({ de, en: 'Hi! Where are you from?' }, data)
+    assert.equal(r.de, 'Wo wohnst du jetzt?')
+    assert.equal(r.en, 'Where do you live now?')
+  }
+})
