@@ -30,7 +30,7 @@ function Bands({ band, choose }: { band: string; choose: (s: string) => void }) 
   )
 }
 export function Library({ page }: { page: 'Conversation' | 'Lessons' | 'Grammar' }) {
-  const { l, p, update, start, go, active, open } = useApp()
+  const { l, p, update, start, go, active, open, today } = useApp()
   const chat = page === 'Conversation',
     grammar = page === 'Grammar'
   const [band, choose] = useState('All'),
@@ -184,7 +184,7 @@ export function Library({ page }: { page: 'Conversation' | 'Lessons' | 'Grammar'
               onClick={() => {
                 update({
                   focus: unit.id,
-                  completed: { ...p.completed, [new Date().toLocaleDateString('sv-SE')]: [] },
+                  completed: { ...p.completed, [today]: [] },
                 })
                 go('Today')
               }}

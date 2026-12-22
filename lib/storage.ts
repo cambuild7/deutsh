@@ -10,6 +10,8 @@ const unit = z
   .min(0)
   .max(lessons.length - 1)
 const num = z.number().nonnegative()
+const isCard = (n: number) =>
+  Number.isInteger(n) && n >= 0 && (n < vocabulary.length || (n >= 1000 && n < 1000 + phrases.length))
 const profile = z.object({
   version: z.literal(1),
   name: z.string().max(36),
@@ -21,11 +23,9 @@ const profile = z.object({
   topics: z.array(z.string()),
   starts: date,
   focus: unit.optional(),
-  saved: z.array(
-    num.int().refine((n) => n < vocabulary.length || (n >= 1000 && n < 1000 + phrases.length)),
-  ),
+  saved: z.array(num.int().refine(isCard)),
   cards: z.record(
-    z.string().refine((n) => !!vocabulary[Number(n)]),
+    z.string().refine((n) => isCard(Number(n))),
     z.object({
       due: z.coerce.date(),
       last_review: z.coerce.date().optional(),

@@ -152,7 +152,7 @@ export function Settings({ panel, close }: { panel: Panel; close: () => void }) 
             <p>
               {active
                 ? 'Signed in. The AI tutor receives your recent conversation and up to three difficult phrases.'
-                : 'Guided practice works without sign-in. Use your private access key to enable the free AI tutor. Text and speech transcripts you submit in AI mode are shared with the model provider.'}
+                : 'Guided practice works without sign-in. Use your private access key to enable the free AI tutor. The free provider may retain messages and transcripts for training. Use fictional details and avoid private information.'}
             </p>
             <form
               className="line"

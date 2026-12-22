@@ -1,5 +1,5 @@
 import { fsrs, createEmptyCard, type Grade, type Card } from 'ts-fsrs'
-import { lessons, levels, vocabulary, interests, type Lesson } from './curriculum'
+import { lessons, levels, vocabulary, interests, phrases, type Lesson } from './curriculum'
 export const skills = ['Review', 'Grammar', 'Listening', 'Conversation'] as const
 export type Skill = (typeof skills)[number]
 export type Entry = {
@@ -106,7 +106,7 @@ export function estimate(p: Profile) {
 export function recommend(p: Profile) {
   if (p.focus !== undefined) return lessons[p.focus]
   const waiting = lessons.filter((l) => mastery(p, l.id) < 80)
-  if (!waiting.length) return lessons[due(p)[0] === undefined ? 0 : vocabulary[due(p)[0]].unit]
+  if (!waiting.length) return lessons[vocabulary[due(p)[0]]?.unit ?? 0]
   const band = waiting.filter((l) => l.level === waiting[0].level)
   const weight = (l: Lesson) =>
     (l.id === 0 ? 30 : 0) +
@@ -153,12 +153,16 @@ export function normal(s: string) {
     .trim()
 }
 export function mistakes(p: Profile) {
-  const counts = new Map<string, { text: string; fix: string; count: number; unit: number }>()
+  const counts = new Map<
+    string,
+    { text: string; fix: string; skill: Skill; count: number; unit: number }
+  >()
   for (const e of p.events)
     if (e.ok === false && e.problem && e.fix) {
-      const key = e.unit + normal(e.fix)
+      const key = [e.unit, e.skill, normal(e.fix)].join('|')
       counts.set(key, {
         text: e.problem,
+        skill: e.skill,
         fix: e.fix,
         unit: e.unit,
         count: (counts.get(key)?.count ?? 0) + 1,
@@ -168,5 +172,5 @@ export function mistakes(p: Profile) {
 }
 export function phraseId(p: Profile, today: string) {
   const offset = Math.round((Date.parse(today) - Date.parse(p.starts)) / 86400000)
-  return 1000 + (Math.abs(offset) % 14)
+  return 1000 + (Math.abs(offset) % phrases.length)
 }

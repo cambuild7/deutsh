@@ -116,7 +116,7 @@ export default function Home() {
   const ctx = { p, update, go, open, start, active, auth, notice, l: task?.l ?? l, today }
   return (
     <App.Provider value={ctx}>
-      <header>
+      <header inert={!ready}>
         <div className="bar">
           <button className="brand" onClick={() => go('Today')}>
             <span />

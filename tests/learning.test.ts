@@ -87,6 +87,7 @@ import { backup, restore } from '../lib/storage'
 test('encrypted backup round trip and wrong password rejection', async () => {
   const p = fresh()
   p.cards[0] = review(undefined, 3)
+  p.cards[1000] = review(undefined, 1)
   const blob = await backup(p, 'secure test phrase')
   assert.deepEqual(await restore(blob, 'secure test phrase'), p)
   await assert.rejects(restore(blob, 'different phrase'))

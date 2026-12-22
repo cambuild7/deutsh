@@ -37,11 +37,12 @@ export async function POST(req: NextRequest) {
             system: prompt(data),
             messages: data.history,
             output: Output.object({ schema: replySchema }),
-            maxOutputTokens: 4096,
+            reasoning: 'none',
+            maxOutputTokens: 600,
             maxRetries: 0,
             abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(48000)]),
-            onError: () => {
-              console.warn('Tutor provider unavailable')
+            onError: ({ error }) => {
+              console.warn('Tutor provider unavailable', error instanceof Error ? error.name : 'unknown')
             },
           })
           let prev = ''
@@ -53,7 +54,8 @@ export async function POST(req: NextRequest) {
           }
           const answer = replySchema.parse(await result.output)
           emit({ answer, tokens: (await result.usage).totalTokens ?? 0 })
-        } catch {
+        } catch (err) {
+          console.warn('Tutor stream incomplete', err instanceof Error ? err.name : 'unknown')
           emit({ error: true })
         } finally {
           c.close()
