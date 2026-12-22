@@ -152,3 +152,65 @@ test('session rejects unauthenticated requests, handles provider outage and sign
   await btn(p, 'Sign out').click()
   await expect(btn(p, 'Sign in')).toBeVisible()
 })
+
+test('weekly assessment persists, wrong answers create targeted exercises', async ({ page: p }) => {
+  await p.goto('/#progress')
+  await btn(p, 'Weekly assessment').click()
+  for (let i = 0; i < 6; i++) {
+    if (i % 3 === 1) {
+      await p.locator('.options button').first().click()
+    } else {
+      await p.getByLabel('Your answer').fill('falsch')
+      await btn(p, 'Check').click()
+    }
+    await btn(p, i === 5 ? 'Finish' : 'Next').click()
+  }
+  await btn(p, 'See progress').click()
+  await p.reload()
+  await expect(p.getByText(/Weekly assessment · \d+%/)).toBeVisible()
+  await p.locator('.problem').filter({ hasText: 'Grammar' }).first().click()
+  await expect(p.getByText(/Your last answer/)).toBeVisible()
+  await p.getByLabel('Your answer').fill('heiße')
+  await btn(p, 'Check').click()
+  await expect(p.getByText('Match!')).toBeVisible()
+  await btn(p, 'Finish').click()
+  await btn(p, 'Use it in conversation').click()
+  await expect(p.getByLabel('Message')).toBeVisible()
+})
+test('dictation, text repetition, minimal pairs and regional alternatives', async ({ page: p }) => {
+  await p.goto('/#conversation')
+  for (const name of ['Dictation', 'Repeat after me', 'Minimal pairs', 'Regional German']) {
+    await btn(p, name).click()
+    if (name !== 'Repeat after me') await btn(p, 'Show transcript').click()
+    await expect(p.locator('[lang=de]').first()).toBeVisible()
+    if (name === 'Minimal pairs' || name === 'Regional German')
+      await p.locator('.options button').first().click()
+    else {
+      await p.getByLabel('Your answer').fill('Ich heiße Alex.')
+      await btn(p, 'Check').click()
+    }
+    await btn(p, 'Next').click()
+    await btn(p, 'Back').click()
+  }
+})
+test('live AI responds in German with correction', async ({ page: p }) => {
+  test.skip(!process.env.LIVE_AI || !process.env.OWNER_FILE)
+  await p.goto('/#conversation')
+  await expect(btn(p, 'Start talking')).toBeVisible()
+  await btn(p, 'Profile').click()
+  await p.getByLabel('Tutor access key').fill(readFileSync(process.env.OWNER_FILE!, 'utf8').trim())
+  await btn(p, 'Sign in').click()
+  await expect(btn(p, 'Sign out')).toBeVisible()
+  await btn(p, 'Close').click()
+  await btn(p, 'Start talking').click()
+  await p.getByLabel('Message').fill('Ich heißen Max.')
+  await btn(p, 'Send').click()
+  await expect(p.locator('article > small').filter({ hasText: 'AI tutor' })).toBeVisible({
+    timeout: 55000,
+  })
+  await expect(p.getByText('Try saying')).toBeVisible()
+  await expect(p.locator('.thread article').last().locator('.bubble span')).not.toBeEmpty()
+  await btn(p, 'Profile').click()
+  await btn(p, 'Sign out').click()
+  await expect(btn(p, 'Sign in')).toBeVisible()
+})

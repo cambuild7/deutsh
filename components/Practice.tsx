@@ -20,6 +20,7 @@ const titles = {
 export function Practice({ task, close }: { task: Task; close: () => void }) {
   const { p, update, start, today, go } = useApp()
   const { l, kind, step } = task
+  const [minutes] = useState(() => (step === undefined ? 0 : allocation(p)[step]))
   const [result, set] = useState(''),
     done = p.completed[today] ?? []
   const next = tasks.findIndex((_, i) => !done.includes(i) && i !== step)
@@ -42,9 +43,7 @@ export function Practice({ task, close }: { task: Task; close: () => void }) {
           Back
         </button>
         <span className="caps">
-          {step === undefined
-            ? l.level
-            : 'Step ' + (step + 1) + ' of 4 · ' + allocation(p)[step] + ' min'}
+          {step === undefined ? l.level : 'Step ' + (step + 1) + ' of 4 · ' + minutes + ' min'}
         </span>
         <Speed />
       </div>
@@ -215,7 +214,11 @@ function Drill({ task, finish }: Props) {
     const n = kind === 'pairs' ? pairs.length : kind === 'check' ? 6 : 3 + extra
     return Array.from({ length: n }, (_, j) => {
       const lesson =
-        kind === 'check' ? lessons[units[j % units.length]] : j < 3 ? l : lessons[units[j - 2]]
+        kind === 'check'
+          ? lessons[units[j % units.length]]
+          : j < 3 || kind === 'pairs'
+            ? l
+            : lessons[units[j - 2]]
       const missed = lesson.turns.find((t) => weak.some((m) => m.fix === t.reply || m.fix === t.meaning))
       const turn =
         j >= 3 && kind !== 'check' && missed
